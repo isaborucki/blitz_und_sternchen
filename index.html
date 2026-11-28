@@ -41,6 +41,25 @@
     padding:8px 4px;font-family:inherit;cursor:pointer;text-align:center;font-size:13px;}
   #skinPick .skin canvas{width:70px;height:70px;display:block;margin:0 auto 4px;}
   #skinPick .skin.sel{border-color:#2e7d32;background:#e2f5d8;box-shadow:0 0 8px rgba(46,125,50,.5);}
+  #btnParent{position:fixed;top:56px;right:14px;width:58px;height:58px;border-radius:50%;
+    border:3px solid rgba(255,255,255,.45);background:radial-gradient(circle at 35% 30%,rgba(90,80,60,.85),rgba(50,45,35,.75));
+    color:#fff;font-family:inherit;font-size:14px;font-weight:bold;display:flex;align-items:center;
+    justify-content:center;flex-direction:column;z-index:6;user-select:none;
+    box-shadow:0 5px 14px rgba(0,0,0,.4);}
+  #btnParent:active{transform:scale(.93);}
+  #btnParent small{font-size:10px;font-weight:normal;}
+  #parentPick{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(560px,94vw);
+    max-height:86vh;overflow-y:auto;background:linear-gradient(#fffdf2,#f6ecc8);border:3px solid #7a5a2a;
+    border-radius:16px;padding:16px 20px;color:#3a2a10;display:none;z-index:12;box-shadow:0 8px 24px rgba(0,0,0,.5);}
+  #parentPick h3{margin:0 0 10px;color:#7a5a2a;}
+  #parentPick h4{margin:12px 0 6px;color:#7a5a2a;}
+  #parentPick label{display:block;font-size:14px;margin:4px 0;}
+  #parentPick select,#parentPick input[type=password]{font-family:inherit;font-size:15px;padding:5px;
+    border:2px solid #7a5a2a;border-radius:8px;margin-left:6px;}
+  #parentPick .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px;}
+  #parentPick button{font-family:inherit;font-size:15px;padding:8px 16px;border-radius:10px;
+    border:2px solid #7a5a2a;background:linear-gradient(#fff0c0,#ffdf8c);cursor:pointer;}
+  #parentPick button.danger{border-color:#a03030;background:linear-gradient(#ffd8d8,#ffb8b8);}
   #dialog{position:fixed;bottom:0;left:0;right:0;max-width:640px;margin:0 auto 14px;
     background:linear-gradient(#fffdf2,#f6ecc8);border:3px solid #7a5a2a;border-radius:16px;
     padding:16px 20px;color:#3a2a10;box-shadow:0 8px 24px rgba(0,0,0,.5);display:none;z-index:10;}
@@ -67,8 +86,10 @@
 <div class="btn" id="btnHero">🔄<small>Held</small></div>
 <div class="btn" id="btnBuild">🏠<small>Bauen</small></div>
 <div class="btn" id="btnSkins">🎨<small>Skins</small></div>
+<div class="btn" id="btnParent">🔒<small>Eltern</small></div>
 <div id="toast"></div>
 <div id="skinPick"></div>
+<div id="parentPick"></div>
 <div id="levelup">✨ Level aufgestiegen! ✨</div>
 <div id="dialog"></div>
 <script>
@@ -257,32 +278,171 @@ window.toggleSkins=toggleSkins;
 window.pickSkin=(hk,id)=>{heroes[hk].skin=id;saveSkins();
   toast(`${heroes[hk].name} trägt jetzt: ${SKINS[heroes[hk].kind][id].name} ✨`);
   renderSkins();};
+
+/* ---------------- Elternbereich: Rechenaufgaben anpassen ---------------- */
+const DEFAULT_CFG={pin:null,g3:{add:true,sub:true,mul:true,div:true,max:'100'},
+  g6:{terms:true,frac:true,pct:true,eq:true,seq:true,geo:true},riddles:true};
+let parentCfg;
+try{
+  parentCfg=JSON.parse(localStorage.getItem('bs_parentcfg')||'null')||JSON.parse(JSON.stringify(DEFAULT_CFG));
+}catch(e){parentCfg=JSON.parse(JSON.stringify(DEFAULT_CFG));}
+function saveParentCfg(){try{localStorage.setItem('bs_parentcfg',JSON.stringify(parentCfg));}catch(e){}}
+const parentEl=document.getElementById('parentPick');
+document.getElementById('btnParent').addEventListener('touchstart',e=>{e.preventDefault();openParent();},{passive:false});
+document.getElementById('btnParent').addEventListener('click',openParent);
+function openParent(){
+  if(parentEl.style.display==='block'){parentEl.style.display='none';return;}
+  if(!parentCfg.pin){
+    parentEl.innerHTML=`<h3>🔒 Elternbereich</h3>
+      <p>Hier könnt ihr die Rechenaufgaben an eure Kinder anpassen.<br>Legt zuerst eine PIN fest (z.B. 4 Ziffern), damit nur ihr die Einstellungen ändern könnt.</p>
+      <p><input id="pinNew" type="password" inputmode="numeric" placeholder="Neue PIN"></p>
+      <div class="row"><button onclick="setPin()">PIN festlegen</button>
+      <button onclick="closeParent()">Abbrechen</button></div>`;
+  } else {
+    parentEl.innerHTML=`<h3>🔒 Elternbereich</h3>
+      <p>Bitte PIN eingeben:</p>
+      <p><input id="pinCheck" type="password" inputmode="numeric" placeholder="PIN"></p>
+      <div class="row"><button onclick="checkPin()">Öffnen</button>
+      <button onclick="closeParent()">Abbrechen</button></div>`;
+  }
+  parentEl.style.display='block';
+}
+function closeParent(){parentEl.style.display='none';}
+window.closeParent=closeParent;
+window.setPin=()=>{
+  const v=document.getElementById('pinNew').value.trim();
+  if(!v){toast('Bitte eine PIN eingeben.');return;}
+  parentCfg.pin=v;saveParentCfg();renderParentPanel();
+};
+window.checkPin=()=>{
+  const v=document.getElementById('pinCheck').value.trim();
+  if(v===parentCfg.pin){pinFails=0;renderParentPanel();}
+  else{toast('PIN falsch.');window.checkPinFail();}
+};
+window.renderParentPanel=()=>{
+  const c=parentCfg;
+  const chk=(o,k,label)=>`<label><input type="checkbox" ${o[k]?'checked':''} onchange="setCfg('${k}',this.checked)"> ${label}</label>`;
+  const maxes=[['20','bis 20'],['50','bis 50'],['100','bis 100'],['1000','bis 1000']];
+  parentEl.innerHTML=`<h3>🔒 Elternbereich – Rechenaufgaben</h3>
+    <h4>3. Klasse</h4>
+    ${chk(c.g3,'add','➕ Plus')}
+    ${chk(c.g3,'sub','➖ Minus')}
+    ${chk(c.g3,'mul','✖️ Malnehmen')}
+    ${chk(c.g3,'div','➗ Geteilt')}
+    <label>Zahlenraum:
+      <select onchange="setMaxCfg(this.value)">
+        ${maxes.map(([v,l])=>`<option value="${v}" ${c.g3.max===v?'selected':''}>${l}</option>`).join('')}
+      </select></label>
+    <h4>6. Klasse</h4>
+    ${chk(c.g6,'terms','🔢 Terme (z.B. 12 · 7 + 5)')}
+    ${chk(c.g6,'frac','🥧 Brüche')}
+    ${chk(c.g6,'pct','％ Prozent')}
+    ${chk(c.g6,'eq','𝓍 Gleichungen')}
+    ${chk(c.g6,'seq','1️⃣ Zahlenfolgen')}
+    ${chk(c.g6,'geo','📐 Umfangsrechnung')}
+    <h4>Sonstiges</h4>
+    ${chk(c,'riddles','🦉 Rätsel (Fuchs & Eule) erlauben')}
+    <div class="row">
+      <button onclick="saveParentCfg();closeParent();toast('Einstellungen gespeichert ✅')">💾 Speichern & schließen</button>
+      <button class="danger" onclick="resetSave()">🗑️ Spielstand zurücksetzen</button>
+    </div>
+    <p><small>Tipp: PIN vergessen? Gebt beim Öffnen dreimal falsch ein – dann wird die PIN zurückgesetzt.</small></p>`;
+};
+let pinFails=0;
+window.checkPinFail=()=>{pinFails++;if(pinFails>=3){pinFails=0;parentCfg.pin=null;saveParentCfg();toast('PIN zurückgesetzt – legt eine neue fest.');openParent();}};
+window.setCfg=(k,val)=>{
+  if(['add','sub','mul','div'].includes(k))parentCfg.g3[k]=val;
+  else if(['terms','frac','pct','eq','seq','geo'].includes(k))parentCfg.g6[k]=val;
+  else if(k==='riddles')parentCfg.riddles=val;
+  saveParentCfg();
+};
+window.setMaxCfg=v=>{parentCfg.g3.max=v;saveParentCfg();};
+window.resetSave=()=>{try{localStorage.removeItem('bs_save');}catch(e){}
+  toast('Gespeicherter Spielstand gelöscht. Seite neu laden für einen frischen Start.');
+};
 function switchHero(){active=other();toast('Du steuerst jetzt: '+hero().name);}
 
 /* ---------------- NPCs ---------------- */
+/* Jedes Wesen hat: story (warum es Hilfe braucht), help (die Bitte),
+   reward (Dank) – die Aufgabe wird aus story+help gerahmt. */
 const npcs=[];
 function addNPC(name,kind,x,y,role,opt={}){npcs.push({name,kind,x:x*TILE,y:y*TILE,role,...opt,done:false,found:false});}
+// Dorf
 addNPC('Baumeisterin Emma','mensch',14,42,'home');
-addNPC('Wanderer Tobias','mensch',10,48,'task',{grade:3});
-addNPC('Lehrerin Ada','mensch',18,40,'task',{grade:6});
+addNPC('Wanderer Tobias','mensch',10,48,'task',{grade:3,
+  story:'„Hilfe, ihr zwei! Ich wollte ins Dorf, doch mein Wegweiser ist zerbrochen. Die Zahl, wie weit es noch ist, ist verblasst. Ohne sie stehe ich hier verloren im Wind!"',
+  help:'„Wenn ihr die Zahl für mich ausrechnet, kenne ich wieder den Weg. Und in meinem Rucksack habe ich dafür ein paar Blumen und Bretter, die ihr für euer Zuhause gebrauchen könnt!"',
+  reward:{wood:2,flowers:2},thanks:'„Danke! Das Dorf ist genau 2 Wege östlich. Nehmt die Blumen und zwei Bretter als Dank!"'});
+addNPC('Lehrerin Ada','mensch',18,40,'task',{grade:6,
+  story:'„Schaut mal! Ich bin Lehrerin, aber heute bin ich selbst ratlos: Ich stelle den Kindern der Elfen gleich eine Prüfungsaufgabe – und ich bin mir nicht sicher, ob ich sie selbst lösen kann. Wie peinlich wäre das!"',
+  help:'„Probiert ihr sie für mich! Wenn ihr die Lösung wisst, traue ich mich wieder vor die Klasse. Ich schenke euch dafür Blumen aus meinem Garten!"',
+  reward:{flowers:3},thanks:'„Wunderbar! Jetzt traue ich mich wieder vor die Klasse. Die Blumen gehören euch!"'});
 addNPC('Bauer Klara','mensch',8,50,'shop');
-addNPC('Fina die Elfe','elfe',40,29,'task',{grade:3});
-addNPC('Luna die Elfin','elfe',48,59,'task',{grade:6});
-addNPC('Zwerg Brummo','zwerg',32,44,'task',{grade:3});
-addNPC('Fee Flimmerna','fee',45,15,'task',{grade:6});
-addNPC('Fuchs Reineke','fuchs',36,60,'riddle',{grade:3});
-addNPC('Eule Uhuara','eule',42,70,'riddle',{grade:6});
-addNPC('Nixe Welline','nixe',70,60,'task',{grade:3});
-addNPC('Wassergeist Blubbus','geist',76,66,'task',{grade:6});
-addNPC('Mama Drache Feuerherz','drache',121,43,'family',{fam:'dragon'});
-addNPC('Papa Drache Donnerkralle','drache',119,46,'family',{fam:'dragon'});
-addNPC('Baby Drache Fünkchen','drache',123,45,'family',{fam:'dragon'});
-addNPC('Wächter-Drache Glühaugen','drache',112,44,'gate',{fam:'dragon'});
-addNPC('Mama Einhorn Mondglanz','einhorn',96,40,'family',{fam:'unicorn'});
-addNPC('Papa Einhorn Silberhorn','einhorn',104,50,'family',{fam:'unicorn'});
-addNPC('Baby Einhorn Glöckchen','einhorn',100,34,'family',{fam:'unicorn'});
-addNPC('Wächter-Einhorn Morgenrot','einhorn',90,45,'gate',{fam:'unicorn'});
-addNPC('Schmied Eisenbart','zwerg',116,30,'task',{grade:6});
+// Wald
+addNPC('Fina die Elfe','elfe',40,29,'task',{grade:3,
+  story:'„Oh, Freunde! Der Sturm hat unsere Brücke über den Bach zerstört. Die Eichhörnchen kommen nicht mehr zu ihren Nüssen auf der anderen Seite. Um die neuen Balken zu sägen, müssen wir wissen, wie lang sie zusammen sind!"',
+  help:'„Rechnet es für mich aus, dann säge ich sofort die Balken. Ihr bekommt drei Holzscheite aus unserem Wald als Dank!"',
+  reward:{wood:3},thanks:'„Geschafft! Die Eichhörnchen hüpfen schon wieder. Hier, wie versprochen: drei Holzscheite!"'});
+addNPC('Luna die Elfin','elfe',48,59,'task',{grade:6,
+  story:'„Verflucht! Unser Mondkristall-Türchen verlangt alle hundert Monde die richtige Zahl, sonst öffnet es nicht. Heute ist der hundertste Mond – und die weise Alte ist nicht da!"',
+  help:'„Ohne die richtige Zahl bleibt unsere ganze Familie vor dem Türchen draußen! Helft mir – ich schenke euch dafür Blüten vom Mondgarten!"',
+  reward:{flowers:3},thanks:'„Das Türchen öffnet sich! Meine Familie wird euch immer dankbar sein. Nehmt die Mondblüten!"'});
+addNPC('Zwerg Brummo','zwerg',32,44,'task',{grade:3,
+  story:'„Puh, ist das heiß hier unten! In meiner Mine ist eine Steinschüttung zu schwer für mich allein. Ich muss genau wissen, wie viele Körbe ich nach oben tragen muss, sonst falle ich vor Müdigkeit um!"',
+  help:'„Rechnet es für mich, dann weiß ich, wie viele Körbe ich schultere. Dafür gibt es drei kräftige Bausteine aus meiner Mine – ehrlich und echt!"',
+  reward:{stone:3},thanks:'„Danke, ihr seid stark wie Bären! Hier kommen die Bausteine, wie versprochen!"'});
+addNPC('Fee Flimmerna','fee',45,15,'task',{grade:6,
+  story:'„Iiii! Mein Funkelstaub ist verklumpt! Ich kann den Staub nur mit einem Zahlenzauber wieder auflockern, aber ich habe den Zauber seit Ewigkeiten nicht mehr gesprochen und bin mir nicht mehr sicher!"',
+  help:'„Sprecht den Zauber für mich aus – ich meine: löst die Zahl! Dann tanz ich vor Freude und schenke euch eure eigene Funkelwolke!"',
+  reward:{flowers:2,wood:1},thanks:'„Glitzer, Funkel, Flimmerstern! Die Wolke gehört jetzt euch – sie gibt euch Blumen und ein Scheit mit auf den Weg!"'});
+addNPC('Fuchs Reineke','fuchs',36,60,'riddle',{grade:3,
+  story:'„Psst, kommt näher! Ich bin der schlause Fuchs des Waldes. Und weil ihr so tapfer seid, verrate ich euch etwas Wichtiges: Eure Drachenfamilie ist im großen Gebirge im Osten!"',
+  help:'„Aber Wissen hat seinen Preis! Löst eines meiner berühmten Fuchsrätsel, dann verrate ich euch noch einen Geheimtipp für den Weg dorthin!"',
+  reward:{tip:'„Merkt euch: Im Gebirge patrouilliert Wächter-Drache Glühaugen. Er prüft nur mutige Rechner – übt also eure schweren Aufgaben, bevor ihr ihn trefft!"'},thanks:'„Sehr schlau! Nehmt meinen Geheimtipp mit auf den Weg!"'});
+addNPC('Eule Uhuara','eule',42,70,'riddle',{grade:6,
+  story:'„Uhu! Ich sitze hier und sehe alles: Eure Einhorn-Familie grast auf der großen Blumenwiese im Osten. Ich bin die älteste Eule des Waldes und meine Weisheit hat einen Preis."',
+  help:'„Löst mein altes Eulenrätsel, und ich verrate euch, wie ihr die Wächter-Einhörner überlisten könnt – mit Verstand, nicht mit Gewalt!"',
+  reward:{tip:'„Hört gut zu: Wächter-Einhorn Morgenrot liebt goldene Glanzwesen. Wer im Gold-Glanz-Skin 🎨 auftritt, wird von ihr bewundert!"'},thanks:'„Weise gehandelt! Denkt an meinen Tipp, wenn ihr der Wächterin gegenübertretet!"'});
+// See
+addNPC('Nixe Welline','nixe',70,60,'task',{grade:3,
+  story:'„Blubb! Hallo ihr Landgänger! Die Muschelkinder im See zanken sich um ihre Perlensammlung. Sie zählen und zählen und kommen auf verschiedene Zahlen – und streiten, bis die Wellen umkippen!"',
+  help:'„Rechnet einmal richtig nach, dann sage ich den Muschelkindern die Zahl und der Streit ist vorbei. Als Dank hole ich euch Wasserlilien – zarte Blumen vom Grund des Sees!"',
+  reward:{flowers:2},thanks:'„Die Muschelkinder lachen wieder! Hier, die Wasserlilien – so schön wie ihr, kleine Helfer!"'});
+addNPC('Wassergeist Blubbus','geist',76,66,'task',{grade:6,
+  story:'„Bluuub… ich bin ein alter Wassergeist und bewache die Quelle des Sees. Aber heute habe ich zu viele Blasen auf einmal gezählt und mich verzählt! Wenn ich mich verzähle, sprudelt die Quelle falsch!"',
+  help:'„Zählt die Blasen für mich nach! Dann fließt das Wasser wieder richtig. Ich kann nicht viel verschenken, aber ein paar glatte See-Steine habe ich!"',
+  reward:{stone:2},thanks:'„Bluuub… die Quelle sprudelt wieder klar! Hier, zwei See-Steine für euer Zuhause!"'});
+// Drachenzone – Familie von Blitz
+addNPC('Mama Drache Feuerherz','drache',121,43,'family',{fam:'dragon',
+  story:'„Blitz?! Mein Junge! … Aber Moment: Hier im Gebirge lasse ich nur rein, wer auch im Rechnen stark ist. Schon Drachenkinder müssen mit Zahlen um Feuer machen können!"',
+  help:'„Beweist mir euer Können mit einer schweren Aufgabe, dann öffne ich die Flügel und gehöre zu eurer Familie!"'});
+addNPC('Papa Drache Donnerkralle','drache',119,46,'family',{fam:'dragon',
+  story:'„Grrrummel! Ein kleiner Drache und ein Einhorn wagen sich in meine Höhle? Respekt! Aber mein Herz öffnet sich nur für kluge Köpfe. Donner und Blitz – das ist harte Rechnerei!"',
+  help:'„Löst meine Prüfung, und ich donnere vor Freude! Dann gehöre auch ich zu eurer wiedervereinten Familie!"'});
+addNPC('Baby Drache Fünkchen','drache',123,45,'family',{fam:'dragon',
+  story:'„Puh-uuuh! Ich bin noch klein und kann mein Feuer noch nicht richtig zünden. Bei jeder Feuerprobe muss ich die Funken-Punkte genau ausrechnen, sonst mache ich nur Rauch!"',
+  help:'„Helft mir mit der Rechnung, dann fliegt mein erstes richtiges Flämmchen! Und dann bin ich stolz, euer Baby-Bruder zu sein!"'});
+addNPC('Wächter-Drache Glühaugen','drache',112,44,'gate',{fam:'dragon',
+  story:'„Halt! Wer über diesen Fels will, muss zuerst an MIR vorbei. Ich bin Glühaugen, Wächter der Drachenfamilie. Ihre Höhle ist heilig – nur wer klug UND mutig ist, darf weiter!"',
+  help:'„Besteht meine Rechenprüfung, und ich schiebe euch den Felsbrocken zur Seite. Wehe, ihr rechnet falsch – dann muss ich erst sieben Tage lang lachen!"'});
+// Einhorn-Wiese – Familie von Sternchen
+addNPC('Mama Einhorn Mondglanz','einhorn',96,40,'family',{fam:'unicorn',
+  story:'„Sternchen…? Mein Sternchen! Ach, wie ich mich gefreut habe! Aber hier auf der Wiese gilt: Ein Einhorn muss sterndeutend rechnen können – die Sterne geben uns die Zahlen!"',
+  help:'„Zeigt mir euer Sternen-Rechnen, dann wiehere ich vor Glück und schließe euch in mein Herz!"'});
+addNPC('Papa Einhorn Silberhorn','einhorn',104,50,'family',{fam:'unicorn',
+  story:'„Willkommen auf der Silberwiese, kleine Helden. Ich bin Silberhorn, der älteste Einhorn-Wächter. Mein Gedächtnis ist groß wie der Himmel, aber Zahlen verrutschen mit den Jahren!"',
+  help:'„Helft meinem Gedächtnis mit einer Lösung – dann bin ich der glücklichste Papa-Einhorn der Welt!"'});
+addNPC('Baby Einhorn Glöckchen','einhorn',100,34,'family',{fam:'unicorn',
+  story:'„Klingeling! Hört ihr mein Glöckchen? Es klingelt so leise, weil ich noch nie die Glöckchen-Rechnung geschafft habe. Ohne die richtigen Zahlen bleibt es stumm!"',
+  help:'„Helft mir rechnen, dann klingelt mein Glöckchen hell und weit – und alle wissen: Die Familie ist wieder vereint!"'});
+addNPC('Wächter-Einhorn Morgenrot','einhorn',90,45,'gate',{fam:'unicorn',
+  story:'„Stopp, ihr beiden! Ich bin Morgenrot, Wächterin der Einhorn-Wiese. Hier grast die heilige Herde – niemand betritt die Wiese, ohne mein Einhorn-Rätsel gelöst zu haben!"',
+  help:'„Besteht mein Rätsel, dann öffnet sich mein Herz und der Nebel der Wiese lichtet sich für euch!"'});
+// Zwergen-Schmied im Gebirge
+addNPC('Schmied Eisenbart','zwerg',116,30,'task',{grade:6,
+  story:'„Hammer und Amboss! Meine Schmiede kühlt aus, wenn ich die Glut-Rechnung nicht jede Stunde wiederhole. Und ausgerechnet heute fehlt mir mein Lehrling! Ohne die Zahl geht das Feuer aus – und dann schmiede ich kalte Hufeisen!"',
+  help:'„Rechnet mir die Glut-Zahl aus, dann brennt meine Esse wieder heiß! Dafür schenke ich euch vier Steine aus dem Gebirge – die härtesten weit und breit!"',
+  reward:{stone:4},thanks:'„Die Esse brennt! Puh-uuuh! Nehmt die vier Gebirgssteine, ihr habt sie euch geschmiedet – äh, verdient!"'});
 // Familien-Skins (Wesen tragen feste Looks)
 npcs.find(n=>n.name==='Mama Drache Feuerherz').skin='feuer';
 npcs.find(n=>n.name==='Papa Drache Donnerkralle').skin='nacht';
@@ -314,18 +474,27 @@ const rand=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 const shuffle=a=>a.sort(()=>Math.random()-.5);
 
 function taskMath(g){
-  let q,ans;const t=g===3?rnd(0,3):rnd(0,5);
+  const cfg=parentCfg;
+  let q,ans;
   if(g===3){
-    if(t===0){const a=rand(20,90),b=rand(20,90);q=`${a} + ${b}`;ans=a+b;}
-    else if(t===1){const a=rand(50,200),b=rand(10,a-1);q=`${a} − ${b}`;ans=a-b;}
-    else if(t===2){const a=rand(2,10),b=rand(2,10);q=`${a} · ${b}`;ans=a*b;}
+    const types=['add','sub','mul','div'].filter(t=>cfg.g3[t]);
+    const t=types.length?types[rnd(0,types.length-1)]:'add';
+    const maxes={'20':[2,18],'50':[10,45],'100':[20,90],'1000':[100,900]};
+    const [lo,hi]=maxes[cfg.g3.max]||[20,90];
+    if(t==='add'){const a=rand(lo,hi),b=rand(lo,hi);q=`${a} + ${b}`;ans=a+b;}
+    else if(t==='sub'){const a=rand(lo+10,hi*2),b=rand(lo,a-1);q=`${a} − ${b}`;ans=a-b;}
+    else if(t==='mul'){const a=rand(2,10),b=rand(2,10);q=`${a} · ${b}`;ans=a*b;}
     else{const b=rand(2,10),r=rand(0,b-1),ans2=rand(2,10);q=`${b*ans2+r} : ${b} Rest? Nein! Was ist ${b*ans2} : ${b}?`;ans=ans2;}
   }else{
-    if(t===0){const a=rand(6,25),b=rand(2,9),c=rand(1,9);q=`${a} · ${b} + ${c}`;ans=a*b+c;}
-    else if(t===1){const d=[2,4,5,8,10][rnd(0,4)],n=rand(1,d-1),v=d*rand(2,12);q=`${n}/${d} von ${v}`;ans=n*v/d;}
-    else if(t===2){const p=[10,20,25,50,75][rnd(0,4)],b=rand(2,20)*10;q=`${p}% von ${b}`;ans=Math.round(b*p/100);}
-    else if(t===3){const a=rand(2,15),b=rand(1,20);q=`x + ${b} = ${a+b}. Was ist x?`;ans=a;}
-    else if(t===4){const s=rand(2,8);q=`Zahlenfolge: ${s}, ${s*2}, ${s*3}, ${s*4}, … Welche Zahl kommt als 6.?`;ans=s*6;}
+    const types=[];
+    if(cfg.g6.terms)types.push('term');if(cfg.g6.frac)types.push('frac');if(cfg.g6.pct)types.push('pct');
+    if(cfg.g6.eq)types.push('eq');if(cfg.g6.seq)types.push('seq');if(cfg.g6.geo)types.push('geo');
+    const t=types.length?types[rnd(0,types.length-1)]:'term';
+    if(t==='term'){const a=rand(6,25),b=rand(2,9),c=rand(1,9);q=`${a} · ${b} + ${c}`;ans=a*b+c;}
+    else if(t==='frac'){const d=[2,4,5,8,10][rnd(0,4)],n=rand(1,d-1),v=d*rand(2,12);q=`${n}/${d} von ${v}`;ans=n*v/d;}
+    else if(t==='pct'){const p=[10,20,25,50,75][rnd(0,4)],b=rand(2,20)*10;q=`${p}% von ${b}`;ans=Math.round(b*p/100);}
+    else if(t==='eq'){const a=rand(2,15),b=rand(1,20);q=`x + ${b} = ${a+b}. Was ist x?`;ans=a;}
+    else if(t==='seq'){const s=rand(2,8);q=`Zahlenfolge: ${s}, ${s*2}, ${s*3}, ${s*4}, … Welche Zahl kommt als 6.?`;ans=s*6;}
     else{const l=rand(4,9),br=rand(5,8);q=`Ein Rechteck ist ${l} cm lang und ${br} cm breit. Wie groß ist der Umfang (in cm)?`;ans=2*(l+br);}
   }
   return {q,ans,kind:'Aufgabe'};
@@ -349,7 +518,11 @@ function taskRiddle(g){
   ][rnd(0,4)];
   return {q:r[0],ans:r[1],kind:'Rätsel',text:true};
 }
-function makeTask(npc){ return npc.role==='riddle'?taskRiddle(npc.grade):taskMath(npc.grade); }
+function makeTask(npc){
+  if(npc.role==='riddle'&&parentCfg.riddles)return taskRiddle(npc.grade);
+  if(npc.role==='riddle')return taskMath(npc.grade); // Rätsel deaktiviert -> Rechnung
+  return taskMath(npc.grade);
+}
 
 function tryTalk(){
   if(dialogOpen)return;
@@ -393,25 +566,60 @@ function openDialog(npc){
     </div>`;
   } else if(npc.role==='gate'){
     if(npc.done){closeDialog();toast('Der Wächter winkt euch durch.');return;}
-    startTask(npc,makeTask({grade:6,role:'task'}),()=>{
-      npc.done=true;addXP(3);
-      toast(`Der ${npc.fam==='dragon'?'Drachen':'Einhorn'}-Wächter lässt euch vorbei!`);
-    });return;
+    dialogEl.innerHTML=`<h3>${npc.name}</h3><p>${npc.story}</p><p>${npc.help}</p>
+      <div class="answers"><button onclick="startGateTask()">⚔️ Wir sind bereit!</button></div>`;
+    dialogEl.style.display='block';window.__gateNpc=npc;return;
   } else if(npc.role==='family'){
     if(npc.found){closeDialog();toast(npc.name+' ist glücklich, euch zu sehen! ❤️');return;}
-    startTask(npc,makeTask({grade:6,role:'riddle'}),()=>{
-      npc.found=true;
-      if(npc.fam==='dragon'){state.dragonsFound++;toast(`❤️ Blitz hat ${npc.name} gefunden! (Drachen: ${state.dragonsFound}/3)`);}
-      else{state.unicornsFound++;toast(`❤️ Sternchen hat ${npc.name} gefunden! (Einhörner: ${state.unicornsFound}/3)`);}
-      addXP(4);
-      if(state.dragonsFound===3&&state.unicornsFound===3&&state.homeStages===4)setTimeout(win,500);
-    });return;
-  } else if(npc.role==='task'){
-    if(npc.done){closeDialog();toast(npc.name+': „Ihr habt meine Prüfung schon gemeistert!" ✓');return;}
-    startTask(npc,makeTask(npc));return;
+    dialogEl.innerHTML=`<h3>${npc.name}</h3><p>${npc.story}</p><p>${npc.help}</p>
+      <div class="answers"><button onclick="startFamilyTask()">❤️ Prüfung annehmen!</button></div>`;
+    dialogEl.style.display='block';window.__famNpc=npc;return;
+  } else if(npc.role==='task'||npc.role==='riddle'){
+    if(npc.done){
+      dialogEl.innerHTML=`<h3>${npc.name}</h3><p>${npc.thanks}</p>
+      <div class="answers"><button onclick="closeDialog()">Bis bald!</button></div>`;
+      dialogEl.style.display='block';return;
+    }
+    dialogEl.innerHTML=`<h3>${npc.name}</h3><p>${npc.story}</p><p>${npc.help}</p>
+      <div class="answers"><button onclick="startHelpTask()">🤝 Ja, wir helfen!</button></div>`;
+    dialogEl.style.display='block';window.__helpNpc=npc;return;
   }
   dialogEl.innerHTML=html;dialogEl.style.display='block';
 }
+window.startHelpTask=()=>{
+  const npc=window.__helpNpc;
+  const onWin=()=>{
+    npc.done=true;state.tasksSolved++;addXP(2);
+    const r=npc.reward||{};let got=[];
+    if(r.wood){state.wood+=r.wood;got.push(`🪵 ${r.wood} Holz`);}
+    if(r.stone){state.stone+=r.stone;got.push(`🪨 ${r.stone} Steine`);}
+    if(r.flowers){state.flowers+=r.flowers;got.push(`🌸 ${r.flowers} Blumen`);}
+    let msg=`„${npc.thanks}"`;
+    if(got.length)msg+=`<br><b>Ihr erhalten: ${got.join(', ')}!</b>`;
+    if(r.tip)msg+=`<br><b>💡 Geheimtipp: ${r.tip}</b>`;
+    return msg;
+  };
+  startTask(npc,makeTask(npc),onWin);
+};
+window.startGateTask=()=>{
+  const npc=window.__gateNpc;
+  startTask(npc,makeTask({grade:6,role:'task'}),()=>{
+    npc.done=true;addXP(3);
+    toast(`Der ${npc.fam==='dragon'?'Drachen':'Einhorn'}-Wächter lässt euch vorbei!`);
+    return `„Mutig und klug seid ihr! Tretet ein – die Familie wartet schon auf euch!"`;
+  });
+};
+window.startFamilyTask=()=>{
+  const npc=window.__famNpc;
+  startTask(npc,makeTask({grade:6,role:'riddle'}),()=>{
+    npc.found=true;
+    if(npc.fam==='dragon'){state.dragonsFound++;toast(`❤️ Blitz hat ${npc.name} gefunden! (Drachen: ${state.dragonsFound}/3)`);}
+    else{state.unicornsFound++;toast(`❤️ Sternchen hat ${npc.name} gefunden! (Einhörner: ${state.unicornsFound}/3)`);}
+    addXP(4);
+    if(state.dragonsFound===3&&state.unicornsFound===3&&state.homeStages===4)setTimeout(win,500);
+    return `„Ihr habt es geschafft! Von jetzt an gehören wir zusammen – Familie für immer!" ❤️`;
+  });
+};
 window.trade=(w)=>{
   if(w==='wood'&&state.flowers>=2){state.flowers-=2;state.wood++;toast('1 Holz getauscht!');}
   else if(w==='stone'&&state.flowers>=4){state.flowers-=4;state.stone++;toast('1 Stein getauscht!');}
@@ -437,8 +645,9 @@ function startTask(npc,task,onWin){
 }
 window.answerTask=v=>{
   const t=window.__t;
-  if(v===t.ans){window.__n.done=true;window.__win();state.tasksSolved++;addXP(2);
-    dialogEl.innerHTML=`<h3>✅ Richtig!</h3><p>„Gut gemacht! ${t.q.replace('-','−')} = <b>${t.ans}</b>"</p>
+  if(v===t.ans){
+    const msg=window.__win?window.__win():null;
+    dialogEl.innerHTML=`<h3>✅ Richtig gelöst!</h3><p>${msg||`„Gut gemacht! ${t.q.replace('-','−')} = <b>${t.ans}</b>"`}</p>
       <div class="answers"><button onclick="closeDialog()">Weiter geht's!</button></div>`;
   } else {
     dialogEl.innerHTML=`<h3>🤔 Fast!</h3><p>„Das war noch nicht richtig. Denkt nochmal nach – ihr schafft das!"</p>
@@ -448,8 +657,9 @@ window.answerTask=v=>{
 window.answerText=()=>{
   const v=(document.getElementById('tAnswer').value||'').trim().toLowerCase();
   const t=window.__t;
-  if(v===String(t.ans).toLowerCase()){window.__n.done=true;window.__win();state.tasksSolved++;addXP(2);
-    dialogEl.innerHTML=`<h3>✅ Richtig!</h3><p>„Genau! Die Antwort ist <b>${t.ans}</b>!"</p>
+  if(v===String(t.ans).toLowerCase()){
+    const msg=window.__win?window.__win():null;
+    dialogEl.innerHTML=`<h3>✅ Richtig gelöst!</h3><p>${msg||`„Genau! Die Antwort ist <b>${t.ans}</b>!"`}</p>
       <div class="answers"><button onclick="closeDialog()">Super!</button></div>`;
   } else {
     dialogEl.innerHTML=`<h3>🤔 Fast!</h3><p>„Nicht ganz. Tipp: die Antwort beginnt mit „${t.ans[0]}". Probiert es nochmal!"</p>
@@ -1098,6 +1308,44 @@ function updateHUD(){
   <small>Held: <b>${hero().name}</b> · Joystick = laufen · 💬 Reden/Sammeln · 🔄 Held wechseln · 🏡 bauen · 🎨 Skins</small>`;
 }
 
+/* ---------------- Speichern & Laden ---------------- */
+function saveGame(){
+  try{
+    localStorage.setItem('bs_save',JSON.stringify({
+      state, active,
+      heroesPos:{blitz:{x:heroes.blitz.x,y:heroes.blitz.y},
+                 sternchen:{x:heroes.sternchen.x,y:heroes.sternchen.y}},
+      npcState:npcs.map(n=>({name:n.name,done:n.done,found:n.found})),
+      spots:spots.map(s=>({x:s.x,y:s.y,taken:s.taken}))
+    }));
+  }catch(e){}
+}
+function loadGame(){
+  try{
+    const d=JSON.parse(localStorage.getItem('bs_save')||'null');
+    if(!d||!d.state)return false;
+    Object.assign(state,d.state);
+    if(d.active==='blitz'||d.active==='sternchen')active=d.active;
+    if(d.heroesPos){
+      if(d.heroesPos.blitz){heroes.blitz.x=d.heroesPos.blitz.x;heroes.blitz.y=d.heroesPos.blitz.y;}
+      if(d.heroesPos.sternchen){heroes.sternchen.x=d.heroesPos.sternchen.x;heroes.sternchen.y=d.heroesPos.sternchen.y;}
+    }
+    for(const ns of d.npcState||[]){
+      const n=npcs.find(x=>x.name===ns.name);
+      if(n){n.done=!!ns.done;n.found=!!ns.found;}
+    }
+    if(d.spots&&d.spots.length===spots.length){
+      d.spots.forEach((ss,i)=>{spots[i].x=ss.x;spots[i].y=ss.y;spots[i].taken=!!ss.taken;});
+    }
+    return true;
+  }catch(e){return false;}
+}
+window.newGame=()=>{
+  try{localStorage.removeItem('bs_save');}catch(e){}
+  location.reload();
+};
+let lastSave=0;
+
 /* ---------------- Start ---------------- */
 genMap();
 for(const n of npcs){let x=Math.floor(n.x/TILE),y=Math.floor(n.y/TILE);
@@ -1107,9 +1355,11 @@ fixSpots();
 map[12][44]=0;map[13][44]=0;
 heroes.blitz.x=12*TILE+20;heroes.blitz.y=44*TILE+20;
 heroes.sternchen.x=13*TILE+20;heroes.sternchen.y=44*TILE+20;
-function showWelcome(){
+const hasSave=loadGame();
+function showWelcome(hasSave){
   dialogEl.innerHTML=`
     <h3>✨ Willkommen in der Welt von Blitz und Sternchen! ✨</h3>
+    ${hasSave?`<p><b>Ihr habt einen gespeicherten Spielstand!</b> Level ${state.level}, Zuhause ${state.homeStages}/4, Drachen ${state.dragonsFound}/3, Einhörner ${state.unicornsFound}/3.</p>`:''}
     <p><b>Die Geschichte:</b> Der kleine Drache <b>Blitz</b> und das Einhorn <b>Sternchen</b> sind die besten Freunde.
     Eines Tages entdecken sie eine geheimnisvolle Karte: Ganz im Osten, im hohen Gebirge, lebt Blitz' <b>Drachenfamilie</b> –
     und auf der großen Blumenwiese wartet Sternchens <b>Einhorn-Familie</b>! Doch zuerst brauchen die beiden ein eigenes
@@ -1121,15 +1371,20 @@ function showWelcome(){
     🔥🦄 Die Wächter der Familien lassen euch erst vorbei, wenn ihr eine Prüfung besteht. Rechnet, rätselt und helft einander –
     dann findet ihr alle sechs Familienmitglieder und feiert am Ende das <b>große Fest</b>! 🎉</p>
     <p><b>So spielt ihr:</b> Joystick (oder Pfeiltasten) = laufen, 💬 = reden & sammeln, 🔄 = Held wechseln,
-    🏠 = bauen, 🎨 = Skins aussuchen. Mit der Taste <b>E</b> redet ihr am Computer auch.</p>
-    <div class="answers"><button onclick="closeDialog()">🚀 Los geht's!</button></div>`;
+    🏠 = bauen, 🎨 = Skins aussuchen. Mit der Taste <b>E</b> redet ihr am Computer auch.
+    <br><small>💾 Euer Spielstand wird automatisch gespeichert. 🔒 = Elternbereich für die Rechenaufgaben.</small></p>
+    <div class="answers">
+      ${hasSave?'<button onclick="closeDialog()">▶️ Weiterspielen</button><button onclick="newGame()">🔄 Neu anfangen</button>'
+              :'<button onclick="closeDialog()">🚀 Los geht\'s!</button>'}
+    </div>`;
   dialogEl.style.display='block';dialogOpen=true;
 }
-showWelcome();
+showWelcome(hasSave);
 let prev=performance.now();
 function loop(now){
   const dt=Math.min((now-prev)/16.7,3);prev=now;
   moveHero(dt);draw();updateHUD();
+  if(now-lastSave>4000){lastSave=now;saveGame();}
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
