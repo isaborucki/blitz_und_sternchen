@@ -150,15 +150,15 @@ const SKINS={
   },
   einhorn:{
     perlig:{name:'Perligweiß',body:['#ffffff','#d8d8e8'],belly:'#fff',mane:['#ffd93d','#ff9bd0'],
-      horn:['#ffd93d','#fff6c0'],hoof:'#c8b070',eye:'#3a3a8a'},
+      wing:['#f2f2fa','#d8d8e8'],horn:['#ffd93d','#fff6c0'],hoof:'#c8b070',eye:'#3a3a8a'},
     rosa:{name:'Rosalind',body:['#ffd8ea','#f0a0c8'],belly:'#fff0f8',mane:['#ffffff','#ffb0d8'],
-      horn:['#ffb0d8','#fff'],hoof:'#e8a0c0',eye:'#c04a8a'},
+      wing:['#ffe8f4','#f0a0c8'],horn:['#ffb0d8','#fff'],hoof:'#e8a0c0',eye:'#c04a8a'},
     ozean:{name:'Ozean',body:['#b8ecf8','#6fc0e0'],belly:'#e8f8ff',mane:['#ffffff','#8bd0f0'],
-      horn:['#8bd0f0','#fff'],hoof:'#5a9ac0',eye:'#12508a'},
+      wing:['#e0f4fc','#8ac8e8'],horn:['#8bd0f0','#fff'],hoof:'#5a9ac0',eye:'#12508a'},
     gold:{name:'Goldglanz',body:['#ffe9a8','#e8b83a'],belly:'#fff8d8',mane:['#fff2b0','#ffd93d'],
-      horn:['#fff','#ffe680'],hoof:'#c8a030',eye:'#8a6a00'},
+      wing:['#fff4c8','#e8c060'],horn:['#fff','#ffe680'],hoof:'#c8a030',eye:'#8a6a00'},
     nacht:{name:'Sternennacht',body:['#7a6ab8','#4a3a8a'],belly:'#b8aee8',mane:['#c8b8ff','#8a6ff0'],
-      horn:['#e8d5ff','#fff'],hoof:'#5a4a9a',eye:'#2a1a6a'}
+      wing:['#b8aee8','#6a5aa8'],horn:['#e8d5ff','#fff'],hoof:'#5a4a9a',eye:'#2a1a6a'}
   }
 };
 try{
@@ -465,6 +465,14 @@ function win(){
 }
 
 /* ---------------- Update ---------------- */
+function npcBlocked(px,py,self){
+  const p=heroes[other()];
+  for(const n of npcs){
+    if(n===p)continue;
+    if(Math.hypot(n.x-px,n.y-py)<32)return true;
+  }
+  return false;
+}
 function moveHero(dt){
   const h=hero();
   let dx=joyVec.x,dy=joyVec.y;
@@ -476,8 +484,8 @@ function moveHero(dt){
     h.moving=true;
     const sp=h.speed*dt;
     const nx=h.x+dx*sp,ny=h.y+dy*sp;
-    if(!solid(tileAt(nx+Math.sign(dx)*12,h.y)))h.x=nx;
-    if(!solid(tileAt(h.x,ny+Math.sign(dy)*12)))h.y=ny;
+    if(!solid(tileAt(nx+Math.sign(dx)*12,h.y))&&!npcBlocked(nx,h.y,h))h.x=nx;
+    if(!solid(tileAt(h.x,ny+Math.sign(dy)*12))&&!npcBlocked(h.x,ny,h))h.y=ny;
     h.x=Math.max(3*TILE,Math.min((MAP_W-3)*TILE,h.x));
     h.y=Math.max(3*TILE,Math.min((MAP_H-3)*TILE,h.y));
   } else h.moving=false;
