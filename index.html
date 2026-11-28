@@ -1099,7 +1099,25 @@ fixSpots();
 map[12][44]=0;map[13][44]=0;
 heroes.blitz.x=12*TILE+20;heroes.blitz.y=44*TILE+20;
 heroes.sternchen.x=13*TILE+20;heroes.sternchen.y=44*TILE+20;
-toast('Willkommen! Folgt dem Weg: Osten = Wald & See, noch weiter Osten = Gebirge (Drachen!) und die Blumenwiese (Einhörner!)');
+function showWelcome(){
+  dialogEl.innerHTML=`
+    <h3>✨ Willkommen in der Welt von Blitz und Sternchen! ✨</h3>
+    <p><b>Die Geschichte:</b> Der kleine Drache <b>Blitz</b> und das Einhorn <b>Sternchen</b> sind die besten Freunde.
+    Eines Tages entdecken sie eine geheimnisvolle Karte: Ganz im Osten, im hohen Gebirge, lebt Blitz' <b>Drachenfamilie</b> –
+    und auf der großen Blumenwiese wartet Sternchens <b>Einhorn-Familie</b>! Doch zuerst brauchen die beiden ein eigenes
+    <b>Zuhause</b>, denn eine weite Reise ist anstrengend. Also machen sie sich auf den Weg…</p>
+    <p><b>Was euch erwartet:</b></p>
+    <p>🌳 Im Wald geben Elfen, ein Zwerg, eine Fee, ein schlauer Fuchs und eine alte Eule euch <b>Aufgaben und Rätsel</b>.<br>
+    🌊 Am See warten die Nixe Welline und der Wassergeist Blubbus auf euch.<br>
+    🪵🪨 Sammelt <b>Holz</b> im Wald und <b>Steine</b> im Gebirge – auf dem Heim-Platz im Dorf baut ihr damit in <b>4 Stufen euer Zuhause</b>.<br>
+    🔥🦄 Die Wächter der Familien lassen euch erst vorbei, wenn ihr eine Prüfung besteht. Rechnet, rätselt und helft einander –
+    dann findet ihr alle sechs Familienmitglieder und feiert am Ende das <b>große Fest</b>! 🎉</p>
+    <p><b>So spielt ihr:</b> Joystick (oder Pfeiltasten) = laufen, 💬 = reden & sammeln, 🔄 = Held wechseln,
+    🏠 = bauen, 🎨 = Skins aussuchen. Mit der Taste <b>E</b> redet ihr am Computer auch.</p>
+    <div class="answers"><button onclick="closeDialog()">🚀 Los geht's!</button></div>`;
+  dialogEl.style.display='block';dialogOpen=true;
+}
+showWelcome();
 let prev=performance.now();
 function loop(now){
   const dt=Math.min((now-prev)/16.7,3);prev=now;
